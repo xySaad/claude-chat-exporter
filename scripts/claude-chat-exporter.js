@@ -106,7 +106,7 @@
     const l = String(lang || '').toLowerCase();
     return (LANG_EXT[l] || l || 'txt').replace(/[^a-z0-9]/g, '') || 'txt';
   };
-  const ART_RE = /<antArtifact\b([^>]*)>([\s\S]*?)(?:<\/antArtifact>|$)/g;
+  const ART_RE = /<antArtifact\b([^>]*\bidentifier="[^"]*"[^>]*)>([\s\S]*?)<\/antArtifact>/g;
   const parseAttrs = (s) => { const o = {}; s.replace(/([\w-]+)="([^"]*)"/g, (_, k, v) => (o[k] = v)); return o; };
   const HEREDOC_RE = /cat\s*(>>?)\s*(['"]?)([^\s'"<]+)\2\s*<<-?\s*(['"]?)(\w+)\4[^\n]*\n([\s\S]*?)\n[ \t]*\5(?=\s|$)/g;
   const collectPaths = (x, out) => {
@@ -118,6 +118,7 @@
       for (const k in x) if (x[k] && typeof x[k] === 'object') collectPaths(x[k], out);
     }
   };
+  const attName = (a) => safe(a.file_name || `pasted-${String(a.id || '').slice(0, 8)}.txt`);
   const asList = (x) => (Array.isArray(x) ? x : x?.data || x?.conversations || x?.items || x?.results || []);
 
   // =====================================================================
@@ -245,7 +246,7 @@
             return `\n> **Artifact: ${a.title || a.identifier || ''}** -> \`${hit ? hit.file : 'see conversation.json'}\`\n`;
           });
         case 'thinking':
-          return lite ? '' : `<details><summary>Thinking</summary>\n\n${b.thinking || b.text || ''}\n\n</details>`;
+          { const t = b.thinking || b.text || ''; return lite || !t.trim() ? '' : `<details><summary>Thinking</summary>\n\n${t}\n\n</details>`; }
         case 'tool_use': {
           const i = b.input || {};
           if (lite) return `_[tool: ${b.name}${i.description ? ' - ' + i.description : i.path ? ' - ' + i.path : ''}]_`;
@@ -273,7 +274,7 @@
       let md = `# ${conv.name || 'Untitled chat'}${heading ? ` - ${heading}` : ''}${lite ? ' (condensed)' : ''}\n\n- Model: ${conv.model || 'unknown'}\n- Created: ${conv.created_at}\n- Updated: ${conv.updated_at}\n- Conversation ID: ${convId}\n${lite ? '- Condensed: human/assistant text only. Thinking, tool inputs and tool output are omitted; see transcript.md for everything.\n' : ''}\n---\n\n`;
       for (const m of list) {
         md += `## ${m.sender === 'human' ? 'Human' : 'Assistant'}  \n_${m.created_at || ''}_\n\n`;
-        for (const a of m.attachments || []) md += `> Attachment: **${a.file_name}** (${a.file_type || ''}) -> \`uploads/${safe(a.file_name)}.extracted.txt\`\n\n`;
+        for (const a of m.attachments || []) md += `> Attachment: **${a.file_name || 'pasted text'}** (${a.file_type || ''}) -> \`uploads/${attName(a)}.extracted.txt\`\n\n`;
         for (const f of m.files_v2 || m.files || []) md += `> Uploaded file: **${f.file_name || f.name || f.file_uuid || ''}**${f.path ? ` (${f.path})` : ''}\n\n`;
         const counter = { n: 0 };
         md += blocksOf(m).map((b) => renderBlock(b, m, counter, lite)).filter((x) => x && x.trim()).join('\n\n') + '\n\n';
@@ -296,7 +297,7 @@
 
     // ----- attachments with extracted text -----
     for (const m of msgs) for (const a of m.attachments || []) {
-      if (typeof a.extracted_content === 'string') addFile(`uploads/${safe(a.file_name || a.id)}.extracted.txt`, a.extracted_content);
+      if (typeof a.extracted_content === 'string') addFile(`uploads/${attName(a)}.extracted.txt`, a.extracted_content);
     }
 
     // ----- uploaded files (direct links) -----
