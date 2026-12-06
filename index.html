@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude chat exporter: save any chat to your computer</title>
+<meta name="description" content="A free bookmark that saves a Claude chat, with its files and artifacts, as a zip on your computer. Runs entirely in your browser.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef1f7; --surface: #fff; --ink: #14213d; --muted: #4c5873; --line: #cdd5e6;
+    --accent: #2b44ff; --accent-ink: #fff; --tint: #e3e8ff; --warn-bg: #fff3d6; --warn-ink: #5a4100;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1323; --surface: #161d33; --ink: #e8ecf8; --muted: #a4aec8; --line: #2c3556;
+      --accent: #8fa0ff; --accent-ink: #0e1323; --tint: #232c52; --warn-bg: #3b2f10; --warn-ink: #ffe3a3;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 1.0625rem/1.6 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: env(safe-area-inset-top, 0px) 1.25rem env(safe-area-inset-bottom, 0px);
+  }
+  main { max-width: 40rem; margin: 0 auto; padding: 3.5rem 0 4rem; }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 1rem; font-weight: 800; }
+  h2 { font-size: 1.35rem; line-height: 1.25; margin: 3rem 0 0.75rem; letter-spacing: -0.01em; }
+  p { margin: 0 0 1rem; max-width: 62ch; }
+  .lede { font-size: 1.2rem; color: var(--muted); }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  .drop { margin: 2rem 0 0.5rem; padding: 2.25rem 1.25rem 1.5rem; border: 2px dashed var(--accent); border-radius: 1rem; background: var(--tint); text-align: center; }
+  .bm {
+    display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.9rem 1.5rem 0.9rem 1.1rem;
+    background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 1.15rem;
+    text-decoration: none; border-radius: 0.5rem; cursor: grab; user-select: none;
+  }
+  .bm[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+  .bm svg { width: 1.3rem; height: 1.3rem; flex: none; }
+  .drop-note { margin: 1rem 0 0; font-weight: 600; max-width: none; }
+  .drop-sub { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.95rem; max-width: none; }
+  .opt { display: flex; gap: 0.6rem; align-items: flex-start; margin: 1rem 0 0; }
+  .opt input { margin-top: 0.4rem; width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--accent); }
+  .opt small { display: block; color: var(--muted); }
+  .opt[hidden], .notice[hidden] { display: none; }
+
+  .btn { font: inherit; font-weight: 600; padding: 0.55rem 1rem; border-radius: 0.5rem; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+  .btn:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .copied { margin-left: 0.6rem; color: var(--muted); font-size: 0.95rem; }
+
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 0 0 1.25rem 3rem; }
+  ol.steps > li::before {
+    content: counter(s); position: absolute; left: 0; top: 0.05rem; width: 2rem; height: 2rem; border-radius: 50%;
+    background: var(--ink); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 0.95rem;
+  }
+  ol.steps strong { display: block; }
+  ol.steps span { color: var(--muted); }
+
+  details { background: var(--surface); border: 1px solid var(--line); border-radius: 0.6rem; padding: 0 1rem; margin: 0.6rem 0; }
+  summary { cursor: pointer; font-weight: 600; padding: 0.8rem 0; }
+  details[open] summary { border-bottom: 1px solid var(--line); margin-bottom: 0.8rem; }
+  details ol, details ul { color: var(--muted); padding-left: 1.25rem; margin: 0 0 1rem; }
+  details li { margin-bottom: 0.35rem; }
+
+  kbd, code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--tint); border-radius: 0.3rem; padding: 0.05rem 0.4rem; }
+  kbd { border: 1px solid var(--line); }
+  .notice { background: var(--warn-bg); color: var(--warn-ink); padding: 0.8rem 1rem; border-radius: 0.6rem; margin: 1rem 0; }
+  footer { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Save any Claude chat to your computer</h1>
+  <p class="lede">Add one bookmark to your browser. Open a chat, click the bookmark, and a zip file lands in your Downloads folder with the full conversation, its files and its artifacts.</p>
+
+  <noscript><p class="notice">Turn on JavaScript for this page and reload. It’s needed to build your bookmark.</p></noscript>
+  <p class="notice" id="mobile-notice" hidden>This works on a computer only. Open this page in a desktop or laptop browser.</p>
+  <p class="notice" id="load-error" role="alert" hidden></p>
+
+  <div class="drop">
+    <a class="bm" id="bm" href="#" draggable="true" aria-disabled="true" title="Drag me to your bookmarks bar">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>
+      <span id="bm-label">Building your bookmark…</span>
+    </a>
+    <p class="drop-note">Drag this button up to your bookmarks bar.</p>
+    <p class="drop-sub">Don’t click it here. It only works while a Claude chat is open.</p>
+    <label class="opt" id="opt" hidden>
+      <input type="checkbox" id="inc-project">
+      <span style="text-align:left">Also save the other chats in the same project
+        <small>Slower and larger. If you change this, drag the button again.</small></span>
+    </label>
+  </div>
+
+  <h2>Set it up once</h2>
+  <ol class="steps">
+    <li><strong>Show your bookmarks bar</strong>
+      <span>Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> (Mac: <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>). If the bar was already showing, it will disappear. Press the keys again.</span></li>
+    <li><strong>Drag the button onto the bar</strong>
+      <span>Hold the mouse button down on the blue button, move it to the bookmarks bar, then let go.</span></li>
+  </ol>
+
+  <h2>Use it on any chat</h2>
+  <ol class="steps">
+    <li><strong>Open the chat you want to save</strong>
+      <span>The address looks like <code>claude.ai/chat/…</code></span></li>
+    <li><strong>Click the bookmark</strong>
+      <span>A small box appears in the corner of the page and tells you when it’s done. Long chats can take a few minutes. Keep the tab open.</span></li>
+    <li><strong>Find the zip in your Downloads folder</strong>
+      <span>Open <code>RESUME.md</code> inside it first. It explains how to continue the chat in a new conversation.</span></li>
+  </ol>
+
+  <h2>If dragging doesn’t work</h2>
+  <details>
+    <summary>Safari</summary>
+    <ol>
+      <li>Choose <b>View</b> › <b>Show Favorites Bar</b>.</li>
+      <li>Press <b>Copy bookmark code</b> below.</li>
+      <li>Bookmark any page (<kbd>Cmd</kbd> + <kbd>D</kbd>) and name it “Export Claude chat”.</li>
+      <li>Open <b>Bookmarks</b> › <b>Edit Bookmarks</b>, right-click the new bookmark, choose <b>Edit Address</b>, and paste the code.</li>
+    </ol>
+  </details>
+  <details>
+    <summary>Chrome, Edge, Firefox</summary>
+    <ol>
+      <li>Press <b>Copy bookmark code</b> below.</li>
+      <li>Right-click the bookmarks bar and choose <b>Add page…</b> (Firefox: <b>Add Bookmark…</b>).</li>
+      <li>Name it “Export Claude chat”, paste the code into the URL box, and save.</li>
+    </ol>
+  </details>
+  <p style="margin-top:1rem">
+    <button class="btn" id="copy" type="button" disabled>Copy bookmark code</button>
+    <span class="copied" id="copied" role="status"></span>
+  </p>
+
+  <h2>What you get in the zip</h2>
+  <details>
+    <summary>The contents, in plain terms</summary>
+    <ul>
+      <li>A readable transcript of the chat, plus a shorter text-only version that is cheap to hand to a new chat.</li>
+      <li>Every artifact and file Claude made, including earlier versions.</li>
+      <li>Files you uploaded, where Claude still has them.</li>
+      <li>If the chat is in a project: its instructions and knowledge files, and, if you ticked the box, every other chat in it.</li>
+      <li>A <code>manifest.json</code> listing anything that couldn’t be downloaded, such as files from old chats whose workspace has expired.</li>
+    </ul>
+  </details>
+
+  <h2>Is it safe?</h2>
+  <p>The bookmark runs inside your own browser, using the Claude account you’re already signed in to. It talks only to claude.ai, and it builds the zip on your computer. Nothing is sent to us or anyone else, and there is no server behind this page.</p>
+  <p>Any bookmark you run on a signed-in site can act as you, so only use ones you trust. This one is short enough to read: <a href="scripts/claude-chat-exporter.js">view the full source</a>. The bookmark is built from exactly that file.</p>
+  <p>It relies on parts of claude.ai that aren’t officially documented, so it may stop working when Claude’s website changes. If that happens, come back to this page and drag a fresh bookmark.</p>
+
+  <footer>Free and open source. Not made by or affiliated with Anthropic.</footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // Runs on claude.ai when the bookmark is clicked. Shown as a small box in the corner of the page.
+  // start() runs the exporter and returns its promise.
+  function runner(start) {
+    var ID = 'claude-export-overlay';
+    var prev = document.getElementById(ID);
+    if (prev) prev.remove();
+
+    var box = document.createElement('div');
+    box.id = ID;
+    box.setAttribute('role', 'status');
+    box.style.cssText = 'position:fixed;z-index:2147483647;right:16px;bottom:16px;width:340px;max-width:calc(100vw - 32px);padding:14px 16px;border-radius:12px;background:#14213d;color:#fff;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)';
+    var title = document.createElement('div');
+    title.style.cssText = 'font-weight:700;margin-bottom:4px;font-size:15px';
+    var body = document.createElement('div');
+    body.style.cssText = 'word-break:break-word;opacity:.92';
+    var close = document.createElement('button');
+    close.textContent = 'Close';
+    close.style.cssText = 'margin-top:10px;font:inherit;font-weight:600;padding:4px 12px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer';
+    close.onclick = function () { box.remove(); };
+    box.appendChild(title); box.appendChild(body); box.appendChild(close);
+    document.body.appendChild(box);
+    function show(t, b) { title.textContent = t; body.textContent = b; }
+
+    if (location.hostname !== 'claude.ai') {
+      show('Open Claude first', 'Go to claude.ai, open the chat you want to save, then click this bookmark again.');
+      return;
+    }
+    if (!/\/chat\/[0-9a-f-]{36}/i.test(location.pathname)) {
+      show('Open a chat first', 'Click a conversation in the sidebar, then click this bookmark again.');
+      return;
+    }
+    show('Saving your chat…', 'Long chats can take a few minutes. Keep this tab open.');
+
+    // Mirror the exporter's own progress messages into the box.
+    var origLog = console.log, origWarn = console.warn, lastWarn = '';
+    function text(args) { return Array.prototype.slice.call(args, 2).map(String).join(' '); }
+    console.log = function () {
+      origLog.apply(console, arguments);
+      if (arguments[0] === '%c[claude-export]') body.textContent = text(arguments);
+    };
+    console.warn = function () {
+      origWarn.apply(console, arguments);
+      if (arguments[0] === '%c[claude-export]') lastWarn = text(arguments);
+    };
+    function restore() { console.log = origLog; console.warn = origWarn; }
+
+    var p;
+    try { p = Promise.resolve(start()); } catch (e) { p = Promise.reject(e); }
+    p.then(function (res) {
+      restore();
+      if (res && res.fileName) {
+        var m = res.manifest || {};
+        var partial = (m.failed && m.failed.length) || (m.conversations || []).some(function (c) {
+          return (c.skipped || []).some(function (x) { return x.reason !== 'your own upload'; });
+        });
+        show('Done', 'Saved “' + res.fileName + '” to your Downloads folder. Open RESUME.md inside it first.' +
+          (partial ? ' A few files couldn’t be downloaded. manifest.json inside lists them.' : ''));
+      } else {
+        show('Couldn’t save this chat', 'Make sure you’re signed in to claude.ai with this chat open, then try again.' + (lastWarn ? ' (' + lastWarn + ')' : ''));
+      }
+    }, function (e) {
+      restore();
+      show('Something went wrong', String((e && e.message) || e));
+    });
+  }
+
+  var SCRIPT_URL = 'scripts/claude-chat-exporter.js';
+  var bm = document.getElementById('bm');
+  var label = document.getElementById('bm-label');
+  var copyBtn = document.getElementById('copy');
+  var copied = document.getElementById('copied');
+  var errBox = document.getElementById('load-error');
+  var opt = document.getElementById('opt');
+  var inc = document.getElementById('inc-project');
+  var src = '', code = '';
+
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+    document.getElementById('mobile-notice').hidden = false;
+  }
+
+  function build() {
+    var s = src;
+    if (!inc.checked) s = s.replace('projectChats: true', 'projectChats: false');
+    code = 'javascript:void(' + encodeURIComponent('(' + runner.toString() + ')(function(){return ' + s + '\n})') + ')';
+    bm.href = code;
+  }
+
+  fetch(SCRIPT_URL, { cache: 'no-cache' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (text) {
+      src = text.replace(/^\s*\/\*[\s\S]*?\*\//, '').trim().replace(/;\s*$/, '');
+      if (!src) throw new Error('the file is empty');
+      opt.hidden = src.indexOf('projectChats: true') < 0;
+      build();
+      bm.removeAttribute('aria-disabled');
+      label.textContent = 'Export Claude chat';
+      copyBtn.disabled = false;
+    })
+    .catch(function (e) {
+      label.textContent = 'Bookmark unavailable';
+      errBox.textContent = location.protocol === 'file:'
+        ? 'Open this page from its web address rather than as a file on your computer.'
+        : 'Couldn’t load the exporter (' + e.message + '). Reload the page, or try again later.';
+      errBox.hidden = false;
+    });
+
+  inc.addEventListener('change', function () { if (src) build(); });
+
+  // Clicking here would run the script on the wrong site.
+  bm.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    copied.textContent = 'Drag the button to your bookmarks bar instead of clicking it.';
+  });
+
+  copyBtn.addEventListener('click', function () {
+    function done(ok) {
+      copied.textContent = ok ? 'Copied. Paste it as the address of a new bookmark.' : 'Couldn’t copy automatically. Try dragging the button instead.';
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function () { done(true); }, function () { done(false); });
+    } else {
+      var t = document.createElement('textarea');
+      t.value = code; document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      t.remove(); done(ok);
+    }
+  });
+})();
+</script>
+</body>
+</html>
